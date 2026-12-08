@@ -30,6 +30,8 @@ stack. Nothing runs inside WSL or a Linux VM at run time.
 | Window and input | SDL3 window opened by the graphics library; USB touch and keyboard | Launcher, QMP helper scripts |
 | VM image | vphone-linux's `create-vm.sh` (firmware restore and patching) | Still made in WSL2, then copied to Windows |
 
+For low-RAM / 8–16 GB PCs, build the unified native `.exe` launcher (`app/launcher/build.ps1 -Install`) documented in [app/launcher/README.md](app/launcher/README.md) — it replaces the PowerShell control host, pins QEMU to physical cores, and trims unused working-set pages automatically.
+
 This project is not affiliated with vphone-cli or vphone-linux. The name is similar because the
 goal is the same.
 
@@ -220,6 +222,7 @@ only), 16 GB RAM or more, about 40 GB of disk.
 | Path | Contents |
 |---|---|
 | `app/` | Windows launcher (`vphone.cmd`, `vphone.ps1`), control tools (`vphone-ctl.ps1`, `vphoned.py`), packaging script (`package.ps1`) |
+| `app/launcher/` | Native C# low-RAM unified `.exe` launcher & phone shell ([app/launcher/README.md](app/launcher/README.md)) |
 | `installer/` | NSIS installer script and build script |
 | `experiments/A-tcg-baseline` | CPU translation benchmark on native Windows |
 | `experiments/E-graphics-port` | Windows patches for reims-vgpu and metal2vulkan |
