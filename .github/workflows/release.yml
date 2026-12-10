@@ -48,7 +48,7 @@ jobs:
           ) | Set-Content -Encoding ASCII dist\SHA256SUMS.txt
 
           @(
-            'Unified native 64-bit WinForms launcher and embedded phone shell (`vphone-windows.exe`) tuned for 8-16 GB RAM and low-end PCs.',
+            'Unified native 64-bit WinForms launcher and embedded phone shell (`vphone-windows.exe`) tuned for 8-16 GB RAM and low-end PCs, built on top of [`atomsprout/vphone-windows`](https://github.com/atomsprout/vphone-windows) by [Everett (@everettjf)](https://github.com/everettjf).',
             '',
             '### Included Assets',
             '- `vphone-windows.exe` - Standalone single-process native launcher + Phone Shell UI (hardware-adaptive `4 GB`-`8 GB` guest presets, physical-core CPU pinning, `EmptyWorkingSet` auto-trim + `Ctrl+R` Free Unused RAM, idle WSL2 cleanup, zero PowerShell helper processes).',
