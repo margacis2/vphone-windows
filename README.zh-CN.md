@@ -12,7 +12,7 @@
   <img src="docs/images/window-safari.png" width="260" alt="vphone-windows 窗口里的 Safari 打开维基百科">
 </p>
 
-> **状态:0.1.1,早期可行性验证。** 目前只在一台机器上能启动、能用。模拟器有安装包,但手机镜像仍要自己做。速度不快,只测了几个小时。使用前请先看[能做什么](#能做什么)和[已知限制](#已知限制)。
+> **分支版本:0.1.2(低内存原生启动器),基于上游 0.1.1。** 新增面向 **8–16 GB 低内存 PC** 优化的单进程原生启动器与手机窗口 (`vphone-windows.exe`),可在安装上游基础运行时后从本仓库[发布页](https://github.com/margacis2/vphone-windows/releases/latest)下载或本地编译 (`app\launcher\build.ps1 -Install`)。手机镜像仍需自行构建,不分发任何 Apple 文件。使用前请先看[能做什么](#能做什么)和[已知限制](#已知限制)。
 
 ## 这是什么
 
@@ -80,9 +80,9 @@ vphone-windows 是 [vphone-linux](https://github.com/YahiaAngelo/vphone-linux) �
 
 分两部分:程序本身,是一个普通安装包;还有一个装着 iOS 的**手机目录**,需要你自己做一次。程序不会让你选固件文件,你也不用手动挑固件:制作手机目录的脚本会自己从 Apple 下载对应的固件。
 
-**需要:** Windows 10/11 x64;支持 Vulkan 和 `VK_EXT_external_memory_host` 的显卡(只在 NVIDIA 上测过);内存 16 GB 以上;制作手机目录期间约 100 GB 空闲磁盘;WSL2。
+**需要:** Windows 10/11 x64;支持 Vulkan 和 `VK_EXT_external_memory_host` 的显卡(只在 NVIDIA 上测过);配合低内存预设最低 **8 GB 内存**(**建议 16 GB 以上**);制作手机目录期间约 100 GB 空闲磁盘;WSL2。
 
-**1. 安装程序。** 从[发布页](https://github.com/atomsprout/vphone-windows/releases/latest)下载 `vphone-windows-<版本>-setup.exe` 并运行。安装包没有代码签名,SmartScreen 会警告:点"更多信息",再点"仍要运行"。它只为当前用户安装,不需要管理员权限,装到 `%LOCALAPPDATA%\Programs\vphone-windows`,并在开始菜单里加快捷方式("vphone-windows"、"Choose VM folder"、README、Uninstall)。
+**1. 安装基础程序并获取本分支的低内存启动器。** 先从上游[发布页](https://github.com/atomsprout/vphone-windows/releases)下载并安装基础运行时 `vphone-windows-<版本>-setup.exe` 到 `%LOCALAPPDATA%\Programs\vphone-windows`(若 SmartScreen 警告请点"更多信息" → "仍要运行"),再从本分支的[发布页](https://github.com/margacis2/vphone-windows/releases/latest)下载 `vphone-windows.exe`(或运行 `app\launcher\build.ps1 -Install` 本地编译)放回 `%LOCALAPPDATA%\Programs\vphone-windows` 或直接运行即可。
 
 **2. 制作手机目录(只做一次,几个小时,大部分时间在等)。** 这一步在 WSL2 里用 [vphone-linux](https://github.com/YahiaAngelo/vphone-linux) 完成,它把 Apple 的固件恢复到一个磁盘镜像上,并打补丁让它能在模拟器里启动。
 

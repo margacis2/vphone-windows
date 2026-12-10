@@ -1,0 +1,80 @@
+name: Build and Release Low-RAM Launcher
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create or update (e.g. v0.1.2)'
+        required: true
+        default: 'v0.1.2'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build unified low-RAM launcher
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          New-Item -ItemType Directory -Force -Path dist/stage | Out-Null
+
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\app\launcher\build.ps1 -Out dist\vphone-windows.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Copy-Item dist\vphone-windows.exe dist\stage\vphone-windows.exe -Force
+          Copy-Item app\vphone.ico dist\stage\vphone.ico -Force
+          Copy-Item app\VERSION dist\stage\VERSION -Force
+          Copy-Item app\launcher\README.md dist\stage\README-launcher.md -Force
+          Copy-Item LICENSE dist\stage\LICENSE -Force
+
+          $zipPath = "dist\vphone-windows-launcher-$tag.zip"
+          Compress-Archive -Path dist\stage\* -DestinationPath $zipPath -Force
+
+          $hashExe = (Get-FileHash -Algorithm SHA256 dist\vphone-windows.exe).Hash.ToLowerInvariant()
+          $hashZip = (Get-FileHash -Algorithm SHA256 $zipPath).Hash.ToLowerInvariant()
+          @(
+            "$hashExe  vphone-windows.exe",
+            "$hashZip  vphone-windows-launcher-$tag.zip"
+          ) | Set-Content -Encoding ASCII dist\SHA256SUMS.txt
+
+          @(
+            'Unified native 64-bit WinForms launcher and embedded phone shell (`vphone-windows.exe`) tuned for 8-16 GB RAM and low-end PCs.',
+            '',
+            '### Included Assets',
+            '- `vphone-windows.exe` - Standalone single-process native launcher + Phone Shell UI (hardware-adaptive `4 GB`-`8 GB` guest presets, physical-core CPU pinning, `EmptyWorkingSet` auto-trim + `Ctrl+R` Free Unused RAM, idle WSL2 cleanup, zero PowerShell helper processes).',
+            "- ``vphone-windows-launcher-$tag.zip`` - Portable zip archive containing ``vphone-windows.exe``, ``vphone.ico``, ``VERSION``, ``README-launcher.md``, and ``LICENSE``.",
+            '- `SHA256SUMS.txt` - SHA-256 verification checksums.',
+            '',
+            '### Quick Start',
+            '1. Install the base QEMU + graphics runtime (`vphone-windows-*-setup.exe` from [atomsprout/vphone-windows/releases](https://github.com/atomsprout/vphone-windows/releases)) into `%LOCALAPPDATA%\Programs\vphone-windows` if not already present.',
+            "2. Download ``vphone-windows.exe`` (or extract ``vphone-windows-launcher-$tag.zip``) into ``%LOCALAPPDATA%\Programs\vphone-windows`` or run it directly from any folder.",
+            '3. Point it at your self-built iOS VM folder (`Disk.img`, `nvram.bin`, `ecid`, `config.plist`) created locally via `vphone-linux`. No Apple firmware or iOS files are included.'
+          ) | Set-Content -Encoding UTF8 dist\RELEASE_NOTES.md
+
+      - name: Publish GitHub Release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $repo = "${{ github.repository }}"
+          $zipPath = "dist\vphone-windows-launcher-$tag.zip"
+
+          cmd /c "gh release view $tag --repo $repo >nul 2>nul"
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist\vphone-windows.exe $zipPath dist\SHA256SUMS.txt --repo $repo --clobber
+            gh release edit $tag --repo $repo --title "vphone-windows Low-RAM Launcher $tag" --notes-file dist\RELEASE_NOTES.md
+          } else {
+            gh release create $tag dist\vphone-windows.exe $zipPath dist\SHA256SUMS.txt --repo $repo --title "vphone-windows Low-RAM Launcher $tag" --notes-file dist\RELEASE_NOTES.md
+          }

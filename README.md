@@ -13,10 +13,13 @@ rendered by the host GPU.
   <img src="docs/images/window-safari.png" width="260" alt="Safari showing Wikipedia in the vphone-windows window">
 </p>
 
-> **Status: 0.1.1, early proof of feasibility.** It boots and is usable on one machine. There is
-> an installer for the emulator, but you still make the phone image yourself. It is not fast and
-> has had only a few hours of testing. See [What works](#what-works) and
-> [Known limits](#known-limits) before expecting anything.
+> **Fork Release: 0.1.2 (Low-RAM Native Launcher) on top of upstream 0.1.1.**
+> Adds a single-process native 64-bit launcher & phone shell (`vphone-windows.exe`) built for
+> **8–16 GB RAM and low-end PCs** — download it from this fork's
+> [Releases page](https://github.com/margacis2/vphone-windows/releases/latest) after installing
+> the base emulator runtime. You still create your own iOS VM image locally; no Apple files are
+> distributed. See [Low-RAM Native Launcher](#low-ram-native-launcher-this-fork),
+> [What works](#what-works), and [Known limits](#known-limits).
 
 ## What it is
 
@@ -30,7 +33,33 @@ stack. Nothing runs inside WSL or a Linux VM at run time.
 | Window and input | SDL3 window opened by the graphics library; USB touch and keyboard | Launcher, QMP helper scripts |
 | VM image | vphone-linux's `create-vm.sh` (firmware restore and patching) | Still made in WSL2, then copied to Windows |
 
-For low-RAM / 8–16 GB PCs, build the unified native `.exe` launcher (`app/launcher/build.ps1 -Install`) documented in [app/launcher/README.md](app/launcher/README.md) — it replaces the PowerShell control host, pins QEMU to physical cores, and trims unused working-set pages automatically.
+For low-RAM / 8–16 GB PCs, download **`vphone-windows.exe`** from this fork's
+[Releases page](https://github.com/margacis2/vphone-windows/releases/latest) or build it locally
+(`app\launcher\build.ps1 -Install`) as documented in
+[app/launcher/README.md](app/launcher/README.md). It replaces the PowerShell launcher/control scripts
+with one native `.exe`, selects adaptive memory/JIT presets, pins QEMU to physical cores, and trims
+unused working-set pages automatically.
+
+## Low-RAM Native Launcher (this fork)
+
+`app/launcher/` compiles into a single native x64 WinForms executable (`vphone-windows.exe`, compiled
+with built-in `.NET Framework 4.x` `csc.exe`) that handles VM configuration, QEMU process launch,
+embedded phone display, controls, and host memory management in one process (zero `powershell.exe`
+helper processes).
+
+| Profile | Guest RAM | Max vCPUs (Physical Cores) | TCG JIT Cache | Auto-Trim |
+|---|---|---|---|---|
+| **Low-End / 8 GB PC** | `4G` | Up to `4` | `512 MB` | On |
+| **Smooth Low-RAM (8–16 GB PC)** | `4G` | Up to `6` | `768 MB` | On |
+| **Balanced (16 GB Dedicated)** | `5G` | Up to `6` | `1024 MB` | On |
+| **Stock Workstation (24+ GB)** | `8G` | Up to `8` | `2048 MB` | Off |
+
+Key optimizations included in `vphone-windows.exe`:
+
+- **Physical-core pinning (`NativeWin32.cs`, `SystemProfiler.cs`):** Queries `GetLogicalProcessorInformationEx` (`RelationProcessorCore`) and pins QEMU to one thread per physical core while reserving host cores (`2` reserved when `>= 6` physical cores, `1` when `>= 3`) for Windows UI and GPU rendering.
+- **Working-set trimming (`EmptyWorkingSet`):** Reclaims unused mapped pages ~75 seconds after iOS finishes booting, whenever host free RAM falls below `3.0 GB` (or QEMU working set exceeds guest RAM + `0.35 GB`), and manually via **Phone > Free Unused RAM** (`Ctrl+R`).
+- **Pre-launch WSL2 cleanup & GPU preference:** Optionally shuts down idle WSL2 (`vmmemWSL`) before starting QEMU to free host RAM, and sets per-app `GpuPreference=2` (`High Performance`) for `qemu-system-aarch64.exe`.
+- **CLI shortcuts:** `vphone-windows.exe --launch` starts immediately with your saved/recommended preset; `vphone-windows.exe --stop` sends a clean `system.shutdown` request to `vphoned`.
 
 This project is not affiliated with vphone-cli or vphone-linux. The name is similar because the
 goal is the same.
@@ -47,18 +76,16 @@ iOS 27.0.1 (iPhone17,3 image, 2x display scale).
 - Touch (tap, swipe, long press) with the mouse on the window, and keyboard input.
 - Battery level in the status bar, from an emulated battery that can be changed while running.
 - One window with an icon: a menu bar on top, the iPhone picture, and a status bar at the bottom.
-  - **Phone** menu: Home (Ctrl+H), Lock / Wake (Ctrl+L), Volume up (Ctrl+Up), Volume down
-    (Ctrl+Down), Mute (Ctrl+M), Screenshot (Ctrl+S), Open screenshot folder, Shut down.
+  - **Phone** menu: Home (`Ctrl+H`), Lock / Wake (`Ctrl+L`), Volume up (`Ctrl+Up`), Volume down
+    (`Ctrl+Down`), Mute (`Ctrl+M`), Screenshot (`Ctrl+S`), Open screenshot folder, Free Unused RAM
+    (`Ctrl+R` in `vphone-windows.exe`), Shut down.
   - **View** menu: Actual size, 75%, 50%, Fit to screen. The window can also be resized by
     dragging; the picture scales with it. It opens at a size that leaves part of the screen free.
-  - **Help** menu: Website, Discord, Telegram, Report a problem, Check for updates, About.
-  - The status bar shows what iOS is doing ("iOS is starting", "Ready"), the result of an action
-    (the volume level, where a screenshot was saved) and the current zoom.
-- New-version check: when the window opens it asks GitHub's public release list once whether a
-  newer version exists and, if so, shows "Version X is available" as a link in the status bar.
-  Help > Check for updates does the same on demand. Nothing is sent except that request.
-- Clean shutdown: closing the window asks, then shuts iOS down; so do Phone > Shut down and
-  `app\vphone.cmd -Stop` (about 20 seconds).
+  - **Help** menu & update check (legacy `vphone-ctl.ps1` control bar): Website, Discord, Telegram,
+    Report a problem, Check for updates, About; checks upstream GitHub releases on startup. (`vphone-windows.exe` omits background web checks to save RAM.)
+  - The status bar shows what iOS is doing ("iOS is starting", "Ready"), live QEMU/free RAM (in `vphone-windows.exe`), the result of an action, and the current zoom.
+- Clean shutdown: closing the window asks, then shuts iOS down; so do Phone > Shut down,
+  `vphone-windows.exe --stop`, and `app\vphone.cmd -Stop` (about 20 seconds).
 - **Speed: usable, not smooth.** Opening an app for the first time takes 10–15 seconds at 12–19
   frames per second. Everyday use averaged about 16 frames per second in a hands-on session.
   Scrolling an app that is already open, on an otherwise idle phone, reaches about 59. The GPU
@@ -112,14 +139,27 @@ it, which you make once yourself. The app does not ask for a firmware file and y
 one by hand: the script that makes the phone folder downloads the right firmware from Apple.
 
 **What you need:** Windows 10/11 x64; a Vulkan graphics card with
-`VK_EXT_external_memory_host` (tested on NVIDIA only); 16 GB RAM or more; about 100 GB of free
-disk while making the phone folder; WSL2.
+`VK_EXT_external_memory_host` (tested on NVIDIA only); **8 GB RAM minimum** with the Low-RAM
+launcher preset (**16 GB+ recommended**); about 100 GB of free disk while making the phone folder
+(temporary — can be reclaimed afterward); WSL2 for building the VM image.
 
-**1. Install the app.** Download `vphone-windows-<version>-setup.exe` from the
-[releases page](https://github.com/atomsprout/vphone-windows/releases/latest) and run it. It is
-not code-signed, so SmartScreen warns: choose "More info", then "Run anyway". It installs for
-the current user, without administrator rights, to `%LOCALAPPDATA%\Programs\vphone-windows`,
-and adds Start-menu shortcuts ("vphone-windows", "Choose VM folder", README, Uninstall).
+**1. Install the base emulator and this fork's Low-RAM launcher.**
+
+1. Install the base QEMU + graphics runtime (`vphone-windows-<version>-setup.exe`) from upstream
+   [atomsprout/vphone-windows releases](https://github.com/atomsprout/vphone-windows/releases). It
+   is not code-signed, so if SmartScreen warns choose "More info", then "Run anyway". It installs
+   per-user without administrator rights into `%LOCALAPPDATA%\Programs\vphone-windows`.
+2. Download **`vphone-windows.exe`** (or `vphone-windows-launcher-<version>.zip`) from **this fork's
+   [Releases page](https://github.com/margacis2/vphone-windows/releases/latest)** — or build it
+   yourself from source:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File app\launcher\build.ps1 -Install
+   ```
+
+   If downloaded manually, copy `vphone-windows.exe` into `%LOCALAPPDATA%\Programs\vphone-windows`
+   (or run it directly from any folder — it automatically finds QEMU inside
+   `%LOCALAPPDATA%\Programs\vphone-windows\bin\qemu-system-aarch64.exe`).
 
 **2. Make the phone folder (once, a few hours, mostly waiting).** This is done in WSL2 with
 [vphone-linux](https://github.com/YahiaAngelo/vphone-linux), which restores Apple's firmware
@@ -168,16 +208,9 @@ cp -r --sparse=always ~/vphone-setup-work/devices/ios27 /mnt/c/vphone/
 The folder holds `Disk.img` (the phone's storage, up to 64 GB), `nvram.bin`, `ecid`,
 `config.plist`, `SEPStorage` and the boot ROMs. Keep them together.
 
-**4. Start.** Open "vphone-windows" from the Start menu. The first time, a dialog asks for the
-phone folder: choose the one you copied (`C:\vphone\ios27` in the example), the folder that has
-`Disk.img` directly inside. The choice is remembered. The window shows the iOS home screen
-after about a minute; the first few minutes are slow while iOS settles.
+**4. Start.** Open **`vphone-windows.exe`** (from `%LOCALAPPDATA%\Programs\vphone-windows` or your Start Menu / Desktop shortcut). Verify or browse to the VM folder (`C:\vphone\ios27` in the example — the folder containing `Disk.img`, `nvram.bin`, `ecid`, and `config.plist`), keep the recommended profile for your PC's RAM, and click **Launch iPhone**. The window shows the iOS home screen after about a minute; the first few minutes are slow while iOS settles.
 
-**Every day.** Start it from the Start menu. Click and drag with the mouse as a finger, type
-with the keyboard. The **Phone** menu has Home, Lock / Wake, volume, Screenshot and Shut down;
-**View** sets the window size. Closing the window asks, then shuts iOS down cleanly. To use a
-different phone folder, run "Choose VM folder" from the Start menu. From a terminal:
-`vphone.cmd -VM <folder>` and `vphone.cmd -Stop` in the install folder.
+**Every day.** Start `vphone-windows.exe` directly (or pass `--launch` to auto-start). Click and drag with the mouse as a finger, type with the keyboard. The **Phone** menu has Home (`Ctrl+H`), Lock / Wake (`Ctrl+L`), Volume up/down, Mute (`Ctrl+M`), Screenshot (`Ctrl+S`), **Free Unused RAM** (`Ctrl+R`), and Shut down; **View** sets the window size (`Ctrl+1`/`2`/`3`/`0`). Closing the window asks, then shuts iOS down cleanly. From a terminal: `vphone-windows.exe --stop` (or `vphone.cmd -Stop` in the install folder).
 
 **If it does not start**
 
@@ -185,12 +218,10 @@ different phone folder, run "Choose VM folder" from the Start menu. From a termi
 |---|---|
 | "VM folder ... has no Disk.img" (or `nvram.bin`, `ecid`, `config.plist`) | The wrong folder was chosen, or the copy was incomplete. Run "Choose VM folder" and pick the folder that contains those files. |
 | "already running" | An earlier phone is still running. Use Phone > Shut down, or `vphone.cmd -Stop`. |
-| The window stays black for more than a few minutes | Look at `qemu.err.log` and `serial.log` in the phone folder. A graphics card or driver without `VK_EXT_external_memory_host` is the usual cause. |
-| Anything else | Ask on [Discord](https://discord.gg/eGzEaP6TzR) or open an [issue](https://github.com/atomsprout/vphone-windows/issues), with those two log files. |
+| The window stays black for more than a few minutes | Look at `qemu.err.log`, `qemu.out.log`, and `serial.log` in the phone folder. A graphics card or driver without `VK_EXT_external_memory_host` is the usual cause. |
+| Anything else | Ask on upstream [Discord](https://discord.gg/eGzEaP6TzR) or upstream [issues](https://github.com/atomsprout/vphone-windows/issues), with `qemu.err.log` and `serial.log`. |
 
-Once running, the app contacts GitHub once per start to check for a newer version (see
-[What works](#what-works)). The source of the emulator and of the two graphics libraries is
-attached to each release as `<component>-<version>-source.tar.gz`.
+Once running, `vphone-windows.exe` does **not** make background update requests (the legacy PowerShell control bar `app/vphone-ctl.ps1` still checks upstream GitHub releases on demand). Full QEMU and graphics library source archives are attached to [upstream releases](https://github.com/atomsprout/vphone-windows/releases).
 
 ### Build from source
 
@@ -208,7 +239,7 @@ You build three things and make one VM image. The steps below are a summary; eac
 4. **VM image.** In WSL2 (Ubuntu 25.04 or later), run vphone-linux's `setup.sh` and
    `create-vm.sh --device iPhone17,3 --ios 27.0.1 --scale 2`. This downloads firmware from Apple
    and takes a few hours. Copy the resulting folder to Windows.
-5. **Run.** `app\vphone.cmd -VM <folder>`.
+5. **Run.** `powershell -NoProfile -ExecutionPolicy Bypass -File app\launcher\build.ps1 -Install` for the low-RAM native launcher, or `app\vphone.cmd -VM <folder>` for the script launcher.
 
 To package the result, `app\package.ps1` makes a self-contained portable folder, and
 `installer\build.ps1` builds the installer from it (NSIS script `installer/vphone-windows.nsi`).

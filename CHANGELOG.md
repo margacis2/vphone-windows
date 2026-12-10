@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.2 — 2026-12-10
+
+Adds a unified native low-RAM launcher and phone shell (`app/launcher/vphone-windows.exe`) tuned for 8–16 GB PCs, plus automated GitHub Release builds for the launcher.
+
+### Added
+
+- Unified single-process 64-bit WinForms app (`vphone-windows.exe`, built with .NET Framework 4.x `csc.exe`) replacing the dual PowerShell host/control scripts (`vphone.ps1` + `vphone-ctl.ps1`).
+- Hardware-adaptive performance profiles (`app/launcher/SystemProfiler.cs`):
+  - **Low-End / 8 GB PC**: `4G` guest RAM, up to `4` vCPUs, `512 MB` JIT cache + Auto-Trim
+  - **Smooth Low-RAM (8–16 GB PC)**: `4G` guest RAM, up to `6` vCPUs, `768 MB` JIT cache + Auto-Trim
+  - **Balanced (16 GB Dedicated)**: `5G` guest RAM, up to `6` vCPUs, `1 GB` JIT cache + Auto-Trim
+  - **Stock Workstation (24+ GB)**: `8G` guest RAM, up to `8` vCPUs, `2 GB` JIT cache
+- Physical-core CPU affinity pinning via `GetLogicalProcessorInformationEx` (`RelationProcessorCore`), reserving host cores for Windows and GPU rendering.
+- Automatic working-set trimming (`EmptyWorkingSet`) after boot settles (~75s) and when host free RAM drops below `3.0 GB`, plus on-demand **Phone > Free Unused RAM** (`Ctrl+R`) and live RAM readout in the status bar.
+- Pre-launch option to shut down idle WSL2 (`vmmemWSL`) before booting QEMU, plus automatic `GpuPreference=2` registration for `qemu-system-aarch64.exe` and `--launch` / `--stop` CLI flags.
+- GitHub Actions workflow (`.github/workflows/release.yml`) to build and publish `vphone-windows.exe`, `vphone-windows-launcher-<tag>.zip`, and `SHA256SUMS.txt` on tagged releases.
+
 ## 0.1.1 — 2026-12-05
 
 Makes the first start understandable. No change to the emulator.
